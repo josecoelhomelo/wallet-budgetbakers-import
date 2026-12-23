@@ -301,25 +301,27 @@ const getImports = (accountId = null) => new Promise((resolve, reject) => {
  * Uploads a CSV file to the BudgetBakers import system.
  * @param {string} file - Path to the file to upload.
  * @param {string} importEmail - E-mail address associated with the import.
+ * @param {string} accountId - Id of the account the import belongs to.
  * @returns {Promise<boolean>} Resolves with true when the upload succeeds.
- * @throws {Error} If the user id, file, or import e-mail is missing, or if the upload fails.
+ * @throws {Error} If the user id, file, import e-mail, or account id is missing, or if the upload fails.
  */
-const upload = (file, importEmail) => new Promise((resolve, reject) => {
-    if (!userId) { reject(Error('Uploading file failed', { cause: 'No user id found' })); }
-    if (!file || !importEmail) { reject(Error('Uploading file failed', { cause: 'Import e-mail address and file to import are required' })); }
-    axios.post(`https://docs.budgetbakers.com/upload/import-web/${importEmail}`, fs.readFileSync(file, 'utf8'), {
-        headers: {
-            'Content-Type': 'text/csv',
-            'X-Filename': path.basename(file),
-            'X-Userid': userId,
-            'Flavor': 'wallet',
-            'Platform': 'WebV2',                    
-            'Web-Version-Code': '1.3.4'
-        }
-    })
-        .then((res) => resolve(true))
-        .catch((err) => reject(Error('Uploading file failed', { cause: JSON.stringify(err.response.data) })));
-});
+const upload = async (file, importEmail, accountId) => {
+    if (!userId) { throw Error('Uploading file failed', { cause: 'No user id found' }); }
+    if (!file || !importEmail || !accountId) { throw Error('Uploading file failed', { cause: 'File to import, import e-mail address and account id are required' }); }
+    const headers = {
+        'Content-Type': 'text/csv',
+        'Origin': base,
+        'X-Filename': encodeURIComponent(path.basename(file)),
+        'X-Import-Email': importEmail,
+        'X-Import-Account-Id': accountId
+    };
+    try {
+        await client.post(`${endpoint}/imports/upload`, fs.readFileSync(file, 'utf8'), { headers });
+        return true;
+    } catch (err) {
+        throw Error('Uploading file failed', { cause: JSON.stringify(err.response.data) });
+    }
+};
 
 /**
  * Processes an uploaded file for import.
@@ -376,16 +378,17 @@ const processImport = (fileId, recordLength) => new Promise((resolve, reject) =>
  * @param {Object} params - Import parameters.
  * @param {string} params.file - Path to the CSV file to import.
  * @param {string} params.importEmail - E-mail address for the import endpoint.
- * @param {string|null} [params.accountId=null] - Optional account id used to find the uploaded import item.
+ * @param {string} params.accountId - Id of the account to import the transactions into.
  * @param {boolean} [params.newRecordsOnly=true] - Whether to rewrite the file with only records newer than the latest import.
  * @param {boolean} [params.process=true] - Whether to process the uploaded file immediately.
  * @returns {Promise<string>} Resolves with a transaction id, import item id, or up-to-date message.
  * @throws {Error} If validation, upload, or import processing fails.
  */
 const importFile = async (params) => {
-    const { file, importEmail, accountId = null, newRecordsOnly = true, process = true } = params;
+    const { file, importEmail, accountId, newRecordsOnly = true, process = true } = params;
     if (!file || !fs.existsSync(file)) { throw Error('Import failed', { cause: 'File not specified or not found' }); }
     if (!importEmail) { throw Error('Import failed', { cause: 'Import e-mail address required' }); }
+    if (!accountId) { throw Error('Import failed', { cause: 'Account id required' }); }
 
     let fileContent = await fs.promises.readFile(file, 'utf8');
     if (!fileContent) { throw Error('Import failed', { cause: 'Reading file failed' }); }
@@ -407,7 +410,7 @@ const importFile = async (params) => {
         }
         const recordsLength = fileContent.length;
         const previousIds = new Set(imports.map((item) => item.itemId));
-        await upload(file, importEmail);
+        await upload(file, importEmail, accountId);
         let newImport = null;
         for (let attempt = 0; attempt < 10 && !newImport; attempt++) {
             if (attempt) { await new Promise((resolve) => setTimeout(resolve, 2000)); }

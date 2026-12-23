@@ -24,7 +24,8 @@ try {
     await wallet.login('your-email@provider.com');
     const importRes = await wallet.importFile({
         file: 'path/to/file/2022-03-20T16-20.csv',
-        importEmail: 'account-email@imports.budgetbakers.com'  
+        importEmail: 'account-email@imports.budgetbakers.com',
+        accountId: '-Account_00000000-0000-0000-0000-000000000000'
     });   
     console.log(importRes);    
 } catch(err) {
@@ -78,7 +79,7 @@ wallet.importFile({
     importEmail: 'account-email@imports.budgetbakers.com',
     accountId: '-Account_00000000-0000-0000-0000-000000000000',
     newRecordsOnly: false,
-    processImport: true
+    process: true
 }); 
 ```
 
@@ -88,7 +89,7 @@ The following is a list of the available configuration values:
 | -------- | ---------- |
 | `file` | Path to the file to import |
 | `importEmail` | Account's import e-mail. You can find it in your account's settings |
-| `accountId` | Optional; specifies to which account the transactions will be imported |
+| `accountId` | Id of the account the transactions will be imported to. You can find it in the URL, when navigating to the account detail in Wallet's web app |
 | `newRecordsOnly` | Defaults to `true`; only new transactions will be imported. For it to work properly, make sure your file's name has the `YYYY-MM-DDTHH-MM` format, for example: `2022-03-20T16-20` |
-| `processImport` | Defaults to `true`; this should be set to `false` if you have "Automatic Imports" enabled in your Wallet account settings. 
+| `process` | Defaults to `true`; this should be set to `false` if you have "Automatic Imports" enabled in your Wallet account settings. 
 
